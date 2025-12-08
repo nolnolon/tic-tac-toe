@@ -1,5 +1,3 @@
-# NEED TO CLEAN THIS UP 
-
 import random
 import numpy as np
 import math
@@ -53,32 +51,6 @@ def experiment(n_runs, n_sims=5000, c=1.4):
 
     return rewards, last_states
 
-def rewards_grid(rewards, cols=10, fill=np.nan):
-    cols = int(cols)
-    rewards = np.asarray(rewards, dtype=float)
-    n = int(rewards.size)
-    rows = int(math.ceil(n / cols)) if cols > 0 else 0
-    out = np.full((rows, cols), fill, dtype=float)
-    out.flat[:n] = rewards
-    return out
-
-def plot_rewards_grid(rewards, cols=10):
-    grid = rewards_grid(rewards, cols=cols, fill=np.nan)
-    plt.figure()
-    plt.imshow(grid, origin="upper", interpolation="nearest")
-    plt.colorbar(label="reward")
-    plt.xlabel("Run index within row (1..10)")
-    plt.ylabel("Row (10-run blocks)")
-    plt.title(f"Rewards laid out in rows of {cols}")
-    plt.show()
-
-# MULTIPLE RUNS 
-#if __name__ == "__main__":
-#    n_runs = 25
-#    rewards, last_states = experiment(n_runs, n_sims=5000, c=1.4)
-#    cols = 10
-#    plot_rewards_grid(rewards, cols)
-
 
 #### funcs for visualising one game 
 
@@ -116,6 +88,7 @@ def play_one_game_live(seed, pause=0.4, n_simulations=5000, c=1.4, rollout_steps
     fig, ax = plt.subplots(figsize=(5, 5))
 
     turn = 0
+    # retrieve a game 
     while not terminal_state(board):
         plot_board_live(ax, board, title=f"Turn {turn} | to move: {'O' if player==O else 'X'}")
         fig.canvas.draw()
@@ -139,29 +112,72 @@ def play_one_game_live(seed, pause=0.4, n_simulations=5000, c=1.4, rollout_steps
 
         board, player = apply_action(board, player, action)
         turn += 1
-
+    # launch 
     w, d, start = game_over(board, K)
+    # draw 
     plot_board_live(ax, board, title=f"Game Over | Winner={w} | reward={reward(board)}")
     fig.canvas.draw()
-
     plt.ioff()
     plt.show()
 
     return reward(board), board.copy()
 
+
+def plot_win_rates_combos(c_options, n_simulations, all_win_rates):
+    all_win_rates = np.asarray(all_win_rates) * 100
+
+    labels = []
+    values = []
+    for i, c in enumerate(c_options):
+        for j, n in enumerate(n_simulations):
+            labels.append(f"c={c}, n={n}")
+            values.append(all_win_rates[i, j])
+
+    x = np.arange(len(values))
+
+    fig, ax = plt.subplots(figsize=(max(10, 0.5 * len(values)), 5))
+    ax.bar(x, values)
+    # Legend etc 
+    ax.set_ylabel("Win rate (%)")
+    ax.set_ylim(0, 100)
+    ax.set_xlabel("Hyperparameter combination")
+    ax.set_xticks(x)
+    ax.set_xticklabels(labels, rotation=45, ha="right")
+    ax.set_title("Win rate per hyperparameter combination")
+
+    plt.tight_layout()
+    plt.show()
+
+
 #Running one game live 
-if __name__ == "__main__":
-   seed = 2
-   r, last = play_one_game_live(seed=seed, pause=0.5, n_simulations=5000, c=1.4, rollout_steps=50)
-   print("reward =", r)
-   print(last)
-
-# still need to circle through different parameters, rn it's been trial and error 
-#n_simulations_options = [2000, 5000, 10000, 20000]
-
 #if __name__ == "__main__":
-#    n_runs = 50
-#    for c in c_options:
-#        for n_sims in n_simulations:
-#            rewards, _ = experiment(n_runs, n_sims=n_sims, c=c)
-#            print("c =", c, "n_sims =", n_sims, "winrate =", sum(rewards)/n_runs)
+#   seed = 2
+#   r, last = play_one_game_live(seed=seed, pause=0.5, n_simulations=5000, c=1.4, rollout_steps=50)
+#   print("reward =", r)
+#   print(last)
+
+
+# MULTIPLE RUNS 
+#if __name__ == "__main__":
+#    n_runs = 25
+#    rewards, last_states = experiment(n_runs, n_sims=5000, c=1.4)
+#    cols = 10
+#    plot_rewards_grid(rewards, cols)
+
+
+
+# circling through different parameters
+n_simulations_options = [2000, 5000, 10000, 20000]
+
+if __name__ == "__main__":
+    n_runs = 10
+    all_win_rates = []
+
+    for c in c_options:
+        row = []
+        for n_sims in n_simulations:
+            rewards, _ = experiment(n_runs, n_sims=n_sims, c=c)
+            row.append(np.mean(rewards))  # win rate in [0,1]
+        all_win_rates.append(row)
+
+    plot_win_rates_combos(c_options, n_simulations, all_win_rates)
