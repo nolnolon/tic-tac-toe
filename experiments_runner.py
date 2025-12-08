@@ -36,7 +36,6 @@ def run_one(root_board, root_player, n_simulations, seed, c=1.4):
     history = {a: [] for a in root_actions}
 
     def callback(sim_no, child_visits):
-        # record visits for the original root actions (missing ones treated as 0)
         for a in root_actions:
             history[a].append(child_visits.get(a, 0))
 
@@ -69,15 +68,12 @@ def run_grid(n_simulations_list, seeds, c=1.4):
             history, final_action = run_one(board, player, n, seed, c=c)
             actions = sorted(history.keys())
 
-            # save raw history CSV
             fname = os.path.join(RESULTS_DIR, f'history_n{n}_s{seed}.csv')
             save_history_csv(history, actions, fname)
 
-            # compute metrics
             props = action_proportions_over_time(history, actions)
             metrics = compute_convergence_metrics(history, actions)
 
-            # plotting per-run
             labels = [f'{a}' for a in actions]
             plot_proportions_over_time(props, labels, title=f'n={n}, seed={seed}', save_path=os.path.join(RESULTS_DIR, f'props_n{n}_s{seed}.png'))
             plot_metrics(metrics, save_path=os.path.join(RESULTS_DIR, f'metrics_n{n}_s{seed}.png'))
@@ -95,18 +91,15 @@ def run_grid(n_simulations_list, seeds, c=1.4):
 
             per_n_histories[n].append(history)
 
-        # after running all seeds for this n, produce a combined metrics plot
         try:
             seed_histories = per_n_histories[n]
             if seed_histories:
-                # actions assumed same across runs
                 actions = sorted(seed_histories[0].keys())
                 outpath = os.path.join(RESULTS_DIR, f'metrics_seeds_n{n}.png')
                 plot_metrics_for_seeds(seed_histories, actions, seeds, save_path=outpath, title=f'n={n} per-seed metrics')
         except Exception:
             pass
 
-    # save aggregated summary (JSON-friendly)
     summary_path = os.path.join(RESULTS_DIR, 'summary.json')
     with open(summary_path, 'w') as f:
         json.dump(aggregated, f, indent=2)
@@ -123,17 +116,14 @@ if __name__ == '__main__':
     parser.add_argument('--no-aggregate', action='store_true', help='skip aggregated plots')
     args = parser.parse_args()
 
-    # parse lists
     n_simulations_list = [int(x) for x in args.n_sims.split(',') if x.strip()]
     seeds = [int(x) for x in args.seeds.split(',') if x.strip()]
 
-    # override results dir if requested
     RESULTS_DIR = os.path.abspath(args.out)
     os.makedirs(RESULTS_DIR, exist_ok=True)
 
     aggregated, per_n_histories = run_grid(n_simulations_list, seeds, c=args.c)
 
-    # aggregate across seeds for each n and plot mean +/- std
     if not args.no_aggregate:
         for n in n_simulations_list:
             histories = per_n_histories.get(n, [])
@@ -145,6 +135,5 @@ if __name__ == '__main__':
             outpath = os.path.join(RESULTS_DIR, f'agg_props_n{n}.png')
             plot_aggregated_proportions(mean_props, std_props, sims, labels, title=f'Aggregated proportions n={n}', save_path=outpath)
 
-    # print summary
     for entry in aggregated:
         print(entry)
