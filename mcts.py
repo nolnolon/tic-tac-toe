@@ -4,7 +4,8 @@ import random
 
 def mcts(board, player_to_move, *, legal_actions, apply_action, 
               terminal_state, reward, O=1, X=2, 
-              n_simulations=1000, c=1.4, rollout_steps=200, seed=None):
+              n_simulations=1000, c=1.4, rollout_steps=200, seed=None,
+              progress_callback=None):
     """
     uses environment functions 
     uses intermediate functions: 
@@ -123,7 +124,7 @@ def mcts(board, player_to_move, *, legal_actions, apply_action,
     # setting the root of the tree 
     root = key(board, player_to_move)
 
-    for _ in range(n_simulations):
+    for sim in range(n_simulations):
         # stop if we ever reach the terminal state or draw! 
 
         # selecting 
@@ -184,6 +185,17 @@ def mcts(board, player_to_move, *, legal_actions, apply_action,
 
             visits_per_state[states] = visits_per_state.get(states, 0) + 1
             total_reward_across_rolls[states] = total_reward_across_rolls.get(states, 0.0) + rollout_reward
+
+        # optional progress callback: report root-child visit counts after this simulation
+        if progress_callback is not None:
+            root_children = children.get(root, {})
+            # visits for each root child action (action -> visits of the child state)
+            child_visits = {action: visits_per_state.get(root_children[action], 0) for action in root_children}
+            try:
+                progress_callback(sim + 1, child_visits)
+            except Exception:
+                # don't let callback exceptions break the search
+                pass
 
     # choosing the most-visited child from root
     if root not in children or not children[root]:
